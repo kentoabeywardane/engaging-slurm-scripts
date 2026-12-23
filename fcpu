@@ -2,116 +2,143 @@
 
 set -euo pipefail
 
-PARTITION="${1:-mit_preemptable}"
+usage() {
+  cat <<USAGE
+Usage: $0 [partition] [--mem GB]
 
-# colors
+  Charts CPUs in a partition (default: mit_preemptable), one row per node size.
+
+  --mem GB  filter out CPUs with less than this much unallocated memory each
+            (default: 1, about what Slurm gives a job that sets no --mem)
+
+  free      CPUs you could use now, out of the total
+  +N        extra CPUs you could get by preempting lower-priority jobs
+  planned   idle, but held for a queued job; a short job may still fit.
+            Not counted as free
+  biggest   most free CPUs on any one node
+USAGE
+}
+
+PARTITION=""
+MEM=1
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --mem)   MEM="${2:-}"; [ "$#" -lt 2 ] || shift ;;
+    --mem=*) MEM="${1#*=}" ;;
+    -*) echo "Unknown flag: $1" >&2; usage >&2; exit 1 ;;
+    *) PARTITION="$1" ;;
+  esac
+  shift
+done
+PARTITION="${PARTITION:-mit_preemptable}"
+MEM="${MEM%[Gg]}"
+if ! [[ "$MEM" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+  echo "--mem needs a number of GB per CPU, e.g. --mem 4" >&2
+  exit 1
+fi
+
 RED=$(printf "\033[31m")
 GREEN=$(printf "\033[32m")
 YELLOW=$(printf "\033[33m")
 CYAN=$(printf "\033[36m")
+MAGENTA=$(printf "\033[35m")
+GRAY=$(printf "\033[90m")
+BOLD=$(printf "\033[1m")
 RESET=$(printf "\033[0m")
 
-scontrol show node | awk -v part="$PARTITION" \
-    -v red="$RED" -v green="$GREEN" -v yellow="$YELLOW" -v cyan="$CYAN" -v reset="$RESET" '
-function partition_match(line, p,    m, n, i, a) {
-  if (!match(line, /Partitions=([^ ]+)/, m)) {
-    return 0
-  }
-  n = split(m[1], a, ",")
-  for (i = 1; i <= n; i++) {
-    if (a[i] == p) {
-      return 1
+# Input lines are tagged: P partition, R running job, N node. Nodes come last.
+{
+  scontrol show partition -o | sed 's/^/P /'
+  # -a: include jobs in partitions hidden from this user.
+  squeue -a -h -t R,CG -O "Partition:40,NumNodes:10,NumCPUs:12,NodeList:1000" | sed 's/^/R /'
+  scontrol show node -o | sed 's/^/N /'
+} | awk -v part="$PARTITION" -v need="$MEM" -v magenta="$MAGENTA" -v red="$RED" -v green="$GREEN" -v yellow="$YELLOW" \
+        -v cyan="$CYAN" -v gray="$GRAY" -v bold="$BOLD" -v reset="$RESET" '
+function field(name,    a) { return match($0, " " name "=([^ ]*)", a) ? a[1] : "" }
+
+# "node[01-03,7],nodeX" into out[1..n]; returns n.
+function expand(list, out,    n, m, pre, body, r, i, j, k, ab) {
+  delete out; n = 0
+  while (match(list, /^,?([^,\[]+)(\[([^\]]+)\])?/, m)) {
+    pre = m[1]; body = m[3]; list = substr(list, RSTART + RLENGTH)
+    if (body == "") { out[++n] = pre; continue }
+    k = split(body, r, ",")
+    for (i = 1; i <= k; i++) {
+      if (split(r[i], ab, "-") < 2) ab[2] = ab[1]
+      for (j = ab[1] + 0; j <= ab[2] + 0; j++) out[++n] = pre sprintf("%0" length(ab[1]) "d", j)
     }
   }
-  return 0
+  return n
+}
+# n of total as bar cells: at least one if n > 0, all only if n == total.
+function cells(n, total,    c) {
+  c = int(n * WIDTH / total + 0.5)
+  if (n > 0 && c < 1) c = 1
+  return (n < total && c >= WIDTH) ? WIDTH - 1 : c
+}
+function rep(ch, n,    s) { while (n-- > 0) s = s ch; return s }
+function min(a, b) { return a < b ? a : b }
+function hue(free, total) { return free == 0 ? red : free == total ? green : yellow }
+function gb(mb) { return mb >= 1000000 ? sprintf("%.1fT", mb / 1024000) : sprintf("%dG", mb / 1024) }
+
+BEGIN { WIDTH = 16; bad_rx = "DOWN|DRAIN|FAIL|MAINT|NOT_RESPONDING|RESERVED|REBOOT|POWER|UNKNOWN|FUTURE" }
+
+$1 == "P" {
+  p = field("PartitionName"); tier[p] = field("PriorityTier") + 0; mode[p] = field("PreemptMode")
 }
 
-BEGIN {
-  total_cpu = 0
-  free_cpu = 0
-  full_free_nodes = 0
-  mixed_nodes = 0
-  full_used_nodes = 0
+$1 == "R" {
+  if (!(part in tier) || !($2 in tier) || tier[$2] >= tier[part] || mode[$2] == "OFF") next
+  # CPUs of a multi-node job are split evenly, since Slurm lists only the total.
+  n = expand($5, hosts)
+  for (i = 1; i <= n; i++) victim[hosts[i]] += $4 / n
 }
 
-/NodeName=/ {
-  total = ""
-  alloc = ""
-  in_part = 0
-}
-
-/Partitions=/ {
-  in_part = partition_match($0, part)
-}
-
-/CfgTRES=/ {
-  if (match($0, /cpu=([0-9]+)/, t)) {
-    total = t[1]
-  }
-}
-
-/AllocTRES=/ {
-  if (match($0, /cpu=([0-9]+)/, a)) {
-    alloc = a[1]
-  } else {
-    alloc = 0
-  }
-
-  if (in_part && total != "") {
-    free = total - alloc
-
-    total_cpu += total
-    free_cpu += free
-
-    if (free == total) {
-      full_free_nodes++
-      full_free_cnt[total]++
-      full_free_cpus[total] += free
-    } else if (free == 0) {
-      full_used_nodes++
-    } else {
-      mixed_nodes++
-    }
-
-    if (free > 0) {
-      any_free_cnt[total]++
-      any_free_cpus[total] += free
-    }
-  }
-}
-
-function print_histogram(title, cnt_arr, cpu_arr,    n, i, cpus, total_nodes, total_cpus) {
-  n = asorti(cnt_arr, sorted)
-  if (n == 0) {
-    return
-  }
-  printf("\n%s%s%s\n", cyan, title, reset)
-  total_nodes = 0
-  total_cpus = 0
-  for (i = n; i >= 1; i--) {
-    cpus = sorted[i]
-    printf("  %3d nodes × %s CPUs  (%d CPUs free)\n", cnt_arr[cpus], cpus, cpu_arr[cpus])
-    total_nodes += cnt_arr[cpus]
-    total_cpus += cpu_arr[cpus]
-  }
-  printf("  --- %d nodes, %d CPUs free\n", total_nodes, total_cpus)
+$1 == "N" && index("," field("Partitions") ",", "," part ",") {
+  c = field("CPUTot") + 0; alloc = field("CPUAlloc") + 0; mem = field("RealMemory") + 0
+  if (!c) next
+  size[c] = c; nodes[c]++; total[c] += c
+  if (!(c in lo) || mem < lo[c]) lo[c] = mem
+  if (mem > hi[c]) hi[c] = mem
+  idle = c - alloc
+  if (field("State") ~ bad_rx) { held[c] += idle; next }
+  room = (mem - field("AllocMem")) / 1024; if (room < 0) room = 0
+  use = (need > 0) ? min(idle, int(room / need)) : idle
+  nomem[c] += idle - use
+  if (field("State") ~ /PLANNED/) { plan[c] += use; next }
+  if (alloc == 0) { whole[c] += use; empty[c]++ } else shared[c] += use
+  if (use > big[c]) big[c] = use
+  pre[c] += min(int(victim[field("NodeName")] + 0.5), alloc)
 }
 
 END {
-  color = red
-  if (free_cpu == total_cpu) {
-    color = green
-  } else if (free_cpu > 0) {
-    color = yellow
+  if (!(part in tier)) { print "No such partition: " part > "/dev/stderr"; exit 1 }
+  n = asort(size)
+  if (!n) { print "No nodes found in " part; exit 1 }
+  for (i = 1; i <= n; i++) {
+    c = size[i]; T += total[c]; F += whole[c] + shared[c]; P += pre[c]; Q += plan[c]
   }
-
-  printf("%sCPU TOTAL FREE: %d/%d%s  (partition: %s)\n", color, free_cpu, total_cpu, reset, part)
-
-  printf("%sNodes fully free: %d%s\n", green, full_free_nodes, reset)
-  printf("%sNodes mixed: %d%s\n", yellow, mixed_nodes, reset)
-  printf("%sNodes fully used: %d%s\n", red, full_used_nodes, reset)
-
-  print_histogram("Fully free nodes by CPU size:", full_free_cnt, full_free_cpus)
-  print_histogram("All nodes with free CPUs (incl. mixed):", any_free_cnt, any_free_cpus)
-}
-'
+  printf "%s%s%s  %s%d/%d CPUs free%s", bold, part, reset, hue(F, T), F, T, reset
+  if (P) printf "  %s+%d%s", cyan, P, reset
+  if (Q) printf "  %s%d planned%s", magenta, Q, reset
+  printf "\n\n  %s%4s  %-9s %*s  %11s  %-6s %5s %5s %7s%s\n", gray, "CPUs", "memory", WIDTH, "", \
+         "free", "", "nodes", "empty", "biggest", reset
+  for (i = 1; i <= n; i++) {
+    c = size[i]; f = whole[c] + shared[c]
+    a = cells(whole[c], total[c]); b = min(cells(shared[c], total[c]), WIDTH - a); d = min(cells(pre[c], total[c]), WIDTH - a - b)
+    e = min(cells(plan[c], total[c]), WIDTH - a - b - d)
+    m = gb(lo[c]); if (gb(hi[c]) != m) m = m "-" gb(hi[c])
+    printf "  %4d  %-9s %s%s%s%s%s%s%s%s%s%s%s  %s%11s%s  %s%-6s%s %5d %5d %7d", c, m, \
+           green, rep("█", a), yellow, rep("▓", b), cyan, rep("▒", d), magenta, rep("▒", e), gray, rep("░", WIDTH - a - b - d - e), reset, \
+           hue(f, total[c]), f "/" total[c], reset, cyan, (pre[c] ? "+" pre[c] : ""), reset, \
+           nodes[c], empty[c], big[c]
+    print ""
+    H += held[c]; M += nomem[c]
+  }
+  printf "\n%s█%s free, empty node  %s▓%s free, shared  %s▒ +N%s preemptable  %s▒%s planned  %s░ busy/down%s\n", \
+         green, reset, yellow, reset, cyan, reset, magenta, reset, gray, reset
+  if (M) out = M " with < " need " GB"
+  if (H) out = out (M ? ", " : "") H " on down/reserved nodes"
+  if (out) printf "%sFiltering out idle CPUs: %s%s\n", gray, out, reset
+}'

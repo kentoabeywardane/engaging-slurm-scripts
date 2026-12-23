@@ -69,8 +69,17 @@ Partitions share nodes, so don't add their counts together. To choose which part
 ## fcpu
 
 ```bash
-fcpu             # mit_preemptable (the default)
-fcpu mit_normal
+fcpu                     # mit_preemptable (the default)
+fcpu mit_normal          # another partition
+fcpu mit_normal --mem 4  # only CPUs with at least 4 GB of free memory each
 ```
 
-Prints total free CPUs, counts of free, mixed and full nodes, and a breakdown by node size. Drained and down nodes are not excluded, so the free count can be too high.
+![Example fcpu output](docs/fcpu.svg)
+
+One row per node size (CPUs per node).
+
+- **Bar**: green `█` is free on empty nodes, yellow `▓` is free on nodes shared with other jobs, cyan `▒` is held by lower-priority jobs you could preempt, magenta `▒` is planned, gray `░` is busy or down.
+- `+N`: extra CPUs available by preempting. Not counted as free. Approximate for multi-node jobs.
+- `planned`: idle, but held for a queued job. A job short enough to finish first may still fit. Not counted as free.
+- `biggest`: the most free CPUs on any one node.
+- `--mem GB`: filters out CPUs with less than this much free memory each. The default, 1, is about what Slurm gives a job that sets no memory.
