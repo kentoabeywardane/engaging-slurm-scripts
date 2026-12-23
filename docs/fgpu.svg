@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="670" height="507" viewBox="0 0 670 507" role="img" aria-label="Example fgpu output" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="14">
+<rect width="100%" height="100%" rx="8" fill="#0d1117"/>
+<text x="16.0" y="30" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3" font-weight="bold">pi_ccoley</text>
+<text x="32.8" y="49" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">h100</text>
+<rect x="150.4" y="37" width="134.4" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="335.2" y="49" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/4</text>
+<text x="16.0" y="87" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#e6edf3" font-weight="bold">ou_cheme_gpu</text>
+<text x="32.8" y="106" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">h200</text>
+<rect x="150.4" y="94" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="94" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="326.8" y="106" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">1/16</text>
+<text x="436.0" y="106" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">4 preempt held</text>
+<text x="32.8" y="125" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">rtx_pro_6000</text>
+<rect x="150.4" y="113" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="113" width="50.4" height="14" fill="#39c5cf" fill-opacity="0.6"/>
+<rect x="209.2" y="113" width="75.6" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="326.8" y="125" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">1/24</text>
+<text x="377.2" y="125" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#39c5cf">+9</text>
+<text x="16.0" y="163" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3" font-weight="bold">mit_normal_gpu</text>
+<text x="32.8" y="182" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">b200</text>
+<rect x="150.4" y="170" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="170" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="326.8" y="182" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">4/96</text>
+<text x="436.0" y="182" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#8b949e">18 held/down</text>
+<text x="32.8" y="201" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">h100</text>
+<rect x="150.4" y="189" width="134.4" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="335.2" y="201" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/4</text>
+<text x="32.8" y="220" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">h200</text>
+<rect x="150.4" y="208" width="134.4" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="318.4" y="220" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/104</text>
+<text x="436.0" y="220" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">8 held/down</text>
+<text x="32.8" y="239" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">l40s</text>
+<rect x="150.4" y="227" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="227" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="318.4" y="239" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#e3b341">5/212</text>
+<text x="436.0" y="239" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">6 held/down</text>
+<text x="16.0" y="277" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#e6edf3" font-weight="bold">mit_preemptable</text>
+<text x="32.8" y="296" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">3g.135gb</text>
+<rect x="150.4" y="284" width="134.4" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="335.2" y="296" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/8</text>
+<text x="32.8" y="315" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">a100</text>
+<rect x="150.4" y="303" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="303" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="318.4" y="315" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#e3b341">3/273</text>
+<text x="436.0" y="315" textLength="218.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">5 no CPU/mem, 19 held/down</text>
+<text x="32.8" y="334" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">b200</text>
+<rect x="150.4" y="322" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="322" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="326.8" y="334" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">4/96</text>
+<text x="436.0" y="334" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#8b949e">18 held/down</text>
+<text x="32.8" y="353" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">b300</text>
+<rect x="150.4" y="341" width="134.4" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="335.2" y="353" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/4</text>
+<text x="32.8" y="372" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">h100</text>
+<rect x="150.4" y="360" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="360" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="318.4" y="372" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#e3b341">1/130</text>
+<text x="32.8" y="391" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">h200</text>
+<rect x="150.4" y="379" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="379" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="318.4" y="391" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#e3b341">2/270</text>
+<text x="436.0" y="391" textLength="210.0" lengthAdjust="spacingAndGlyphs" fill="#8b949e">1 no CPU/mem, 8 held/down</text>
+<text x="32.8" y="410" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">l4</text>
+<rect x="150.4" y="398" width="134.4" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="335.2" y="410" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/2</text>
+<text x="32.8" y="429" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">l40s</text>
+<rect x="150.4" y="417" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="417" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="318.4" y="429" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#e3b341">7/350</text>
+<text x="436.0" y="429" textLength="218.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">8 no CPU/mem, 10 held/down</text>
+<text x="32.8" y="448" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">rtx_pro_6000</text>
+<rect x="150.4" y="436" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<rect x="158.8" y="436" width="126.0" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="326.8" y="448" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">1/72</text>
+<text x="436.0" y="448" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#8b949e">2 no CPU/mem</text>
+<rect x="16.0" y="474" width="8.4" height="14" fill="#3fb950" fill-opacity="1"/>
+<text x="32.8" y="486" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">free</text>
+<rect x="83.2" y="474" width="8.4" height="14" fill="#39c5cf" fill-opacity="0.6"/>
+<text x="100.0" y="486" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#39c5cf">+N</text>
+<text x="125.2" y="486" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#e6edf3">preemptable</text>
+<rect x="234.4" y="474" width="8.4" height="14" fill="#8b949e" fill-opacity="0.28"/>
+<text x="251.2" y="486" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">busy or unavailable</text>
+</svg>

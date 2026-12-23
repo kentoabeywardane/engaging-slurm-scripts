@@ -37,89 +37,28 @@ fgpu -q h200 ou_cheme_gpu # the same, for one GPU type
 | `--gres`   | Count idle GPUs even if the node lacks the CPUs or memory to use them |
 | `--help`   | Show usage |
 
-Output is colored in the terminal. The examples below are plain text.
-
 ### Summary: `fgpu`
 
-```
-pi_ccoley
-  h100               0/4 free
+![Example fgpu output](docs/fgpu.svg)
 
-ou_cheme_gpu
-  h200              0/16 free  (3 preemptable, but node planned for a queued job)
-  rtx_pro_6000      0/24 free  +10 preempt
-
-mit_normal_gpu
-  b200              1/96 free  (16 on drain/down/reserved/planned)
-  h100               0/4 free
-  h200             0/104 free  (9 on drain/down/reserved/planned)
-  l40s             3/212 free  +2 preempt  (2 blocked by CPU/mem)  (7 on drain/down/reserved/planned)
-
-mit_preemptable
-  a100             1/273 free  (18 blocked by CPU/mem)  (19 on drain/down/reserved/planned)
-  b200              1/96 free  (16 on drain/down/reserved/planned)
-  ...
-```
-
-- `3/212 free`: GPUs you could use now, out of the total.
-- `+N preempt`: extra GPUs available by preempting lower-priority jobs. Not counted as free.
-- `blocked by CPU/mem`, or `idle, no cpu` for a single node: idle GPUs without a proportional share of the node's CPUs and memory left.
-- `planned`: Slurm is holding the node for a queued job.
+- **Bar**: green `█` is free now, cyan `▒` is held by lower-priority jobs you could preempt, gray `░` is busy or unavailable. Any nonzero count gets at least one block.
+- `1/72`: GPUs you could use now, out of the total.
+- `+N`: extra GPUs available by preempting. Not counted as free.
+- `no CPU/mem` (`idle, no cpu` for a single node): idle GPUs without a proportional share of the node's CPUs and memory left.
+- `held/down`: idle GPUs on drained, down or reserved nodes, or on nodes Slurm is holding for a queued job (planned).
+- `preempt held`: preemptable GPUs on a node held for a queued job.
 
 Partitions share nodes, so don't add their counts together. To choose which partitions the summary covers, edit `SUMMARY_PARTITIONS` at the top of `fgpu`.
 
 ### One GPU type: `fgpu h200`
 
-```
-TOTAL: 2/270 free  (9 excluded on drain/down/reserved/maint/etc.)
-
-node2433:  0/8  [MIXED+PLANNED]
-node2500:  0/8  [ALLOCATED]
-node3000:  0/8  [MIXED+RESERVED]
-node4100-c1: 0/8  [IDLE+DRAIN]
-node4500:  1/8  [MIXED+COMPLETING]
-node4600:  1/8  [MIXED]
-...
-```
+![Example fgpu h200 output](docs/fgpu-h200.svg)
 
 ### Queue: `fgpu -q ou_cheme_gpu`
 
-```
-h200 / ou_cheme_gpu  16 GPUs
+![Example fgpu -q ou_cheme_gpu output](docs/fgpu-queue.svg)
 
-  free now   ███░░░░░░░░░░░░░  3
-  in 1h      ████░░░░░░░░░░░░  4
-  in 6h      █████████░░░░░░░  9
-  in 1d      ███████████████░  15
-  in 3d      ████████████████  16
-
-  queue      ████████████████▶  19 wanted by 6 jobs
-             user       GPUs   time limit       earliest start
-             user1         8   1d               in 5h29m (Wed Dec 23 23:29)
-             user2         4   3d               -
-             user3         4   7d               in 20h27m (Thu Dec 24 14:26)
-             +2 more       3
-
-  new job    ~1d5h (Thu Dec 24 23:29)
-
-rtx_pro_6000 / ou_cheme_gpu  24 GPUs
-
-  free now   ██████████░░░░░░░░░░░░░░  10
-  in 1d      ████████████░░░░░░░░░░░░  12
-  in 3d      ███████████████████████░  23
-  in 7d      ████████████████████████  24
-
-  queue      ██  2 wanted by 2 jobs
-             user       GPUs   time limit       earliest start
-             user4         2*  6h each          in 6h (Wed Dec 23 23:59)
-
-  new job    now
-
-█ idle  █ preemptable  █ job hits its time limit  ░ still busy
-* some jobs accept any GPU type. Earliest start is Slurm's estimate (- if none).
-Rough guide: jobs often end early. Details: --full
-```
-
+- **Timeline (top)**: the quick answer, soonest GPU type first. More green means a shorter wait. It plots the `new job` estimates; all gray means unknown.
 - **Free bars**: green is idle, cyan is preemptable (so "free now" includes both), yellow is GPUs whose jobs will have reached their time limit.
 - **`queue`**: GPUs wanted, on the same scale. `▶` means more are wanted than the partition has. Jobs held back by user limits or dependencies are left out; `--full` includes them.
 - **`new job`**: roughly when a 1-GPU job submitted now would start, behind everyone waiting. It ignores priority, CPU and memory limits, and future submissions.

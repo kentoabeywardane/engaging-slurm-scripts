@@ -24,7 +24,7 @@ Usage: $0 [gpu_type] [partition] [--filter] [--loose] [--gres]
   --full       with --queue, detailed tables instead of the chart
   -h, --help   show this help
 
-  "+N preempt" = extra GPUs you could get by kicking off running jobs
+  "+N" (cyan) = extra GPUs you could get by kicking off running jobs
   from lower-priority preemptable partitions. These are NOT counted as free.
 EOF
 }
@@ -113,25 +113,43 @@ if [ -z "$GPU_TYPE" ] && [ "$QUEUE" = false ]; then
     awk -v part="$part" '$2 == part' <<<"$rows"
   done |
   awk -v filter="$FILTER_FREE" -v red="$RED" -v green="$GREEN" -v yellow="$YELLOW" \
-      -v gray="$GRAY" -v cyan="$CYAN" -v reset="$RESET" '
+      -v gray="$GRAY" -v cyan="$CYAN" -v bold="$BOLD" -v reset="$RESET" '
+  # n of total as bar cells: at least one if n > 0, all only if n == total.
+  function cells(n, total,    c) {
+    c = int(n * WIDTH / total + 0.5)
+    if (n > 0 && c < 1) c = 1
+    return (n < total && c >= WIDTH) ? WIDTH - 1 : c
+  }
+  function rep(ch, n,    s) { while (n-- > 0) s = s ch; return s }
+  function note(text) { notes = notes (notes ? ", " : "") text }
+  BEGIN { WIDTH = 16 }
   NF != 8 { printf "Could not query %s in %s\n", $1, $2 > "/dev/stderr"; failed = 1; next }
   filter == "true" && $3 == 0 { next }
   {
     if ($2 != part) {
       if (shown) print ""
-      print $2
+      print bold $2 reset
       part = $2
     }
     shown = 1
     color = ($3 == 0) ? red : ($3 == $4) ? green : yellow
-    line = sprintf("  %-14s %s%7s free%s", $1, color, $3 "/" $4, reset)
-    if ($5 > 0) line = line sprintf("  %s+%d preempt%s", cyan, $5, reset)
-    if ($6 > 0) line = line sprintf("  %s(%d blocked by CPU/mem)%s", gray, $6, reset)
-    if ($7 > 0) line = line sprintf("  %s(%d on drain/down/reserved/planned)%s", gray, $7, reset)
-    if ($8 > 0) line = line sprintf("  %s(%d preemptable, but node planned for a queued job)%s", gray, $8, reset)
+    f = cells($3, $4); p = cells($5, $4)
+    if (f + p > WIDTH) p = WIDTH - f
+    line = sprintf("  %-13s %s%s%s%s%s%s%s  %s%7s%s", $1, green, rep("█", f), cyan, rep("▒", p), \
+                   gray, rep("░", WIDTH - f - p), reset, color, $3 "/" $4, reset)
+    line = line sprintf("  %s%-5s%s", cyan, ($5 > 0 ? "+" $5 : ""), reset)
+    notes = ""
+    if ($6 > 0) note($6 " no CPU/mem")
+    if ($7 > 0) note($7 " held/down")
+    if ($8 > 0) note($8 " preempt held")
+    if (notes) line = line sprintf("  %s%s%s", gray, notes, reset)
     print line
   }
-  END { if (!shown && !failed) print "No free GPUs"; exit failed }'
+  END {
+    if (shown) printf "\n%s█%s free  %s▒ +N%s preemptable  %s░ busy or unavailable%s\n", green, reset, cyan, reset, gray, reset
+    else if (!failed) print "No free GPUs"
+    exit failed
+  }'
   exit
 fi
 
@@ -243,7 +261,7 @@ queue_report() {
   }
 
   BEGIN {
-    now = systime(); INF = 2 ^ 40; MAXROWS = 8; MAXUSERS = 3; WIDTH = 40
+    now = systime(); INF = 2 ^ 40; MAXROWS = 8; MAXUSERS = 3; WIDTH = 40; CELLS = 4
     n = split(victims, v, ",")
     for (i = 1; i <= n; i++) if (v[i] != "") victim[v[i]] = 1
     bad_rx = "down|drain|fail|maint|not_responding|reserved|reboot|power|unknown|future"
@@ -347,11 +365,44 @@ queue_report() {
     }
 
     # Range: untyped jobs all land elsewhere, up to all landing here.
-    lo = est_typed; hi = est_all
-    if (lo > hi) { i = lo; lo = hi; hi = i }
-    printf "\n  %-10s %s%s%s\n", "new job", bold (hi <= now ? green : hi - now < 86400 ? yellow : red), \
-           (hi >= INF ? "unknown" : hi <= now ? "now" : dur(hi - now) == dur(lo - now) ? "~" substr(when(hi), 4) : \
-            "~" (lo <= now ? "now" : dur(lo - now)) " to " dur(hi - now)), reset
+    printf "\n  %-10s %s%s%s\n", "new job", bold hue(est_hi), \
+           (est_hi > now && est_hi < INF && dur(est_hi - now) == dur(est_lo - now) ? \
+            "~" substr(when(est_hi), 4) : span(est_lo, est_hi)), reset
+  }
+
+  function hue(hi) { return hi <= now ? green : hi - now < 86400 ? yellow : red }
+  function span(lo, hi) {
+    if (hi >= INF) return "unknown"
+    if (hi <= now) return "now"
+    if (dur(hi - now) == dur(lo - now)) return "~" dur(hi - now)
+    return "~" (lo <= now ? "now" : dur(lo - now)) " to " dur(hi - now)
+  }
+
+  # One line per GPU type, soonest first: when a new 1-GPU job could start.
+  # Each step of the axis is CELLS wide, so later steps cover more time.
+  function glance(    i, j, k, c, n, order, w, hrs, lab, a, b, step, line) {
+    n = split("0 1 6 24 72 168", hrs, " "); split("now 1h 6h 1d 3d 7d", lab, " ")
+    for (i = 1; i <= ng; i++) {
+      order[i] = sprintf("%020d %020d %d", ghi[i], glo[i], i)
+      if (length(gname[i]) > w) w = length(gname[i])
+    }
+    asort(order)
+    printf "%s%-*s", gray, w + 2, ""
+    for (j = 1; j <= n; j++) printf "%-*s", CELLS, lab[j]
+    printf "%s\n", reset
+    for (i = 1; i <= ng; i++) {
+      k = substr(order[i], 43) + 0; line = ""
+      for (j = 1; j < n; j++) {
+        step = (hrs[j + 1] - hrs[j]) * 3600 / CELLS
+        for (c = 0; c < CELLS; c++) {
+          a = now + hrs[j] * 3600 + c * step; b = a + step
+          line = line (glo[k] >= INF ? gray "░" : a >= ghi[k] ? green "█" : b <= glo[k] ? red "░" : yellow "▒")
+        }
+      }
+      printf "%s%-*s%s  %s%s  %s%s%s\n", blue, w, gname[k], reset, line, reset, hue(ghi[k]), span(glo[k], ghi[k]), reset
+    }
+    printf "%s1-GPU job submitted now: %s░%s wait  %s▒%s maybe  %s█%s could start%s\n", \
+           gray, red, gray, yellow, gray, green, gray, reset
   }
 
   function full(    i, j, c, nb, hrs, lab, line, first, color) {
@@ -387,10 +438,12 @@ queue_report() {
 
   END {
     nt = asorti(total, types)
-    for (t = 1; t <= nt; t++) {
-      type = types[t]
+    # Pass 1 only collects the estimates, so the timeline can print first.
+    for (t = (full_view == "true") ? nt + 1 : 1; t <= 2 * nt; t++) {
+      if (t == nt + 1 && ng) glance()
+      type = types[t > nt ? t - nt : t]
       if (want != "" && index(tolower(type), tolower(want)) == 0) continue
-      if (printed++) print ""
+      if (t > nt && (printed++ || full_view != "true")) print ""
 
       # Sorted list of when each usable GPU becomes available.
       delete base; slots = 0
@@ -434,6 +487,9 @@ queue_report() {
       delete at; for (i = 1; i <= slots; i++) at[i] = base[i]
       for (i = 1; i <= nq; i++) if (place(qg[i], ql[i], 0) >= INF) toobig++
       est_all = place(1, 0, 1)
+      est_lo = est_typed; est_hi = est_all
+      if (est_lo > est_hi) { est_lo = est_all; est_hi = est_typed }
+      if (t <= nt) { gname[++ng] = type; glo[ng] = est_lo; ghi[ng] = est_hi; continue }
 
       if (full_view == "true") full(); else chart()
     }
