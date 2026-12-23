@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+PARTITION="${1:-mit_preemptable}"
+
+# colors
+RED=$(printf "\033[31m")
+GREEN=$(printf "\033[32m")
+YELLOW=$(printf "\033[33m")
+CYAN=$(printf "\033[36m")
+RESET=$(printf "\033[0m")
+
+scontrol show node | awk -v part="$PARTITION" \
+    -v red="$RED" -v green="$GREEN" -v yellow="$YELLOW" -v cyan="$CYAN" -v reset="$RESET" '
+function partition_match(line, p,    m, n, i, a) {
+  if (!match(line, /Partitions=([^ ]+)/, m)) {
+    return 0
+  }
+  n = split(m[1], a, ",")
+  for (i = 1; i <= n; i++) {
+    if (a[i] == p) {
+      return 1
+    }
+  }
+  return 0
+}
+
+BEGIN {
+  total_cpu = 0
+  free_cpu = 0
+  full_free_nodes = 0
+  mixed_nodes = 0
+  full_used_nodes = 0
+}
+
+/NodeName=/ {
+  total = ""
+  alloc = ""
+  in_part = 0
+}
+
+/Partitions=/ {
+  in_part = partition_match($0, part)
+}
+
+/CfgTRES=/ {
+  if (match($0, /cpu=([0-9]+)/, t)) {
+    total = t[1]
+  }
+}
+
+/AllocTRES=/ {
+  if (match($0, /cpu=([0-9]+)/, a)) {
+    alloc = a[1]
+  } else {
+    alloc = 0
+  }
+
+  if (in_part && total != "") {
+    free = total - alloc
+
+    total_cpu += total
+    free_cpu += free
+
+    if (free == total) {
+      full_free_nodes++
+      full_free_cnt[total]++
+      full_free_cpus[total] += free
+    } else if (free == 0) {
+      full_used_nodes++
+    } else {
+      mixed_nodes++
+    }
+
+    if (free > 0) {
+      any_free_cnt[total]++
+      any_free_cpus[total] += free
+    }
+  }
+}
+
+function print_histogram(title, cnt_arr, cpu_arr,    n, i, cpus, total_nodes, total_cpus) {
+  n = asorti(cnt_arr, sorted)
+  if (n == 0) {
+    return
+  }
+  printf("\n%s%s%s\n", cyan, title, reset)
+  total_nodes = 0
+  total_cpus = 0
+  for (i = n; i >= 1; i--) {
+    cpus = sorted[i]
+    printf("  %3d nodes × %s CPUs  (%d CPUs free)\n", cnt_arr[cpus], cpus, cpu_arr[cpus])
+    total_nodes += cnt_arr[cpus]
+    total_cpus += cpu_arr[cpus]
+  }
+  printf("  --- %d nodes, %d CPUs free\n", total_nodes, total_cpus)
+}
+
+END {
+  color = red
+  if (free_cpu == total_cpu) {
+    color = green
+  } else if (free_cpu > 0) {
+    color = yellow
+  }
+
+  printf("%sCPU TOTAL FREE: %d/%d%s  (partition: %s)\n", color, free_cpu, total_cpu, reset, part)
+
+  printf("%sNodes fully free: %d%s\n", green, full_free_nodes, reset)
+  printf("%sNodes mixed: %d%s\n", yellow, mixed_nodes, reset)
+  printf("%sNodes fully used: %d%s\n", red, full_used_nodes, reset)
+
+  print_histogram("Fully free nodes by CPU size:", full_free_cnt, full_free_cpus)
+  print_histogram("All nodes with free CPUs (incl. mixed):", any_free_cnt, any_free_cpus)
+}
+'

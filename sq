@@ -1,0 +1,5 @@
+#!/bin/bash
+  
+USER_NAME=$(whoami)
+# Only show jobs for the current user
+squeue --me -o "%.18i %.12P %.35j %.2t %10M %.5C %16b %20R %q"

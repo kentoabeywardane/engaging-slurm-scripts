@@ -1,0 +1,368 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Partitions covered by the summary (no <gpu_type> given), in display order.
+SUMMARY_PARTITIONS=(pi_ccoley ou_cheme_gpu mit_normal_gpu mit_preemptable)
+
+usage() {
+  cat <<EOF
+Usage: $0 [gpu_type] [partition] [--filter] [--loose] [--gres]
+
+  With no gpu_type, summarizes every GPU type, by partition, in:
+    ${SUMMARY_PARTITIONS[*]}
+
+  [gpu_type]   GPU type substring to match (e.g. h100, h200, l40s)
+  [partition]  Slurm partition (default: mit_preemptable)
+  --filter     only show nodes (or summary rows) that have available GPUs
+  --loose      count total-used as free even on drain/down/reserved/etc.
+               (default is strict: such nodes contribute 0 free GPUs)
+  --gres       show raw GRES free counts (ignore CPU/memory exhaustion)
+  -h, --help   show this help
+
+  "+N preempt" = extra GPUs you could get by kicking off running jobs
+  from lower-priority preemptable partitions. These are NOT counted as free.
+EOF
+}
+
+GPU_TYPE=""
+PARTITION=""
+FILTER_FREE=false
+STRICT=true
+GRES_ONLY=false
+TOTALS_ONLY=false   # internal: print bare totals, used by the summary
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --filter) FILTER_FREE=true ;;
+    --strict) STRICT=true ;;
+    --loose)  STRICT=false ;;
+    --gres)   GRES_ONLY=true ;;
+    --totals) TOTALS_ONLY=true ;;
+    -*)       echo "Unknown flag: $1" >&2; usage >&2; exit 1 ;;
+    *)        if [ -z "$GPU_TYPE" ]; then GPU_TYPE="$1"; else PARTITION="$1"; fi ;;
+  esac
+  shift
+done
+PARTITION="${PARTITION:-mit_preemptable}"
+
+RED=$(printf "\033[31m")
+GREEN=$(printf "\033[32m")
+YELLOW=$(printf "\033[33m")
+GRAY=$(printf "\033[90m")
+CYAN=$(printf "\033[36m")
+RESET=$(printf "\033[0m")
+
+# One "type partition free total preempt blocked excluded planned" line per pair.
+summary_rows() {
+  local parts part type totals flags=(--totals)
+  [ "$STRICT" = true ]     || flags+=(--loose)
+  [ "$GRES_ONLY" = false ] || flags+=(--gres)
+  parts=$(IFS=,; echo "${SUMMARY_PARTITIONS[*]}")
+
+  sinfo -h -N -p "$parts" -O "Partition:50,Gres:200" |
+  awk '{
+    s = $2
+    while (match(s, /gpu:([^:,(]+):[0-9]+/, a)) {
+      print a[1], $1
+      s = substr(s, RSTART + RLENGTH)
+    }
+  }' | sort -u |
+  {
+    while read -r type part; do
+      {
+        totals=$("$0" "$type" "$part" "${flags[@]}" </dev/null) || true
+        echo "$type $part $totals"
+      } &
+    done
+    wait
+  } | sort -k1,1
+}
+
+if [ -z "$GPU_TYPE" ]; then
+  rows=$(summary_rows)
+  if [ -z "$rows" ]; then
+    echo "No GPUs found in: ${SUMMARY_PARTITIONS[*]}" >&2
+    exit 1
+  fi
+  for part in "${SUMMARY_PARTITIONS[@]}"; do
+    awk -v part="$part" '$2 == part' <<<"$rows"
+  done |
+  awk -v filter="$FILTER_FREE" -v red="$RED" -v green="$GREEN" -v yellow="$YELLOW" \
+      -v gray="$GRAY" -v cyan="$CYAN" -v reset="$RESET" '
+  NF != 8 { printf "Could not query %s in %s\n", $1, $2 > "/dev/stderr"; failed = 1; next }
+  filter == "true" && $3 == 0 { next }
+  {
+    if ($2 != part) {
+      if (shown) print ""
+      print $2
+      part = $2
+    }
+    shown = 1
+    color = ($3 == 0) ? red : ($3 == $4) ? green : yellow
+    line = sprintf("  %-14s %s%7s free%s", $1, color, $3 "/" $4, reset)
+    if ($5 > 0) line = line sprintf("  %s+%d preempt%s", cyan, $5, reset)
+    if ($6 > 0) line = line sprintf("  %s(%d blocked by CPU/mem)%s", gray, $6, reset)
+    if ($7 > 0) line = line sprintf("  %s(%d on drain/down/reserved/planned)%s", gray, $7, reset)
+    if ($8 > 0) line = line sprintf("  %s(%d preemptable, but node planned for a queued job)%s", gray, $8, reset)
+    print line
+  }
+  END { if (!shown && !failed) print "No free GPUs"; exit failed }'
+  exit
+fi
+
+nodes=$(sinfo -p "$PARTITION" -N -o "%N %G" \
+        | awk -v gpu="$GPU_TYPE" 'tolower($0) ~ tolower(gpu) {print $1}' \
+        | sort -u | paste -sd,)
+
+if [ -z "$nodes" ]; then
+  echo "No matching nodes found"
+  exit 0
+fi
+
+# Partitions whose jobs a job in $PARTITION can preempt (preempt/partition_prio):
+# lower PriorityTier and PreemptMode other than OFF.
+victims=$(scontrol show partition -o | awk -v me="$PARTITION" '
+  {
+    name = tier = mode = ""
+    for (i = 1; i <= NF; i++) {
+      if ($i ~ /^PartitionName=/)     name = substr($i, 15)
+      else if ($i ~ /^PriorityTier=/) tier = substr($i, 14)
+      else if ($i ~ /^PreemptMode=/)  mode = substr($i, 13)
+    }
+    t[name] = tier + 0; m[name] = mode
+  }
+  END { for (p in t) if (t[p] < t[me] && m[p] != "OFF") print p }' | paste -sd,)
+
+# One "node gpus cpus mem_MB" line per preemptable job per node.
+preemptable_usage() {
+  local job nnodes nodelist tres spec rest host
+  squeue -h -t R -p "$victims" -w "$nodes" \
+         -O "JobID:20,NumNodes:10,NodeList:300,tres-alloc:300" |
+  while read -r job nnodes nodelist tres; do
+    if [ "$nnodes" -eq 1 ]; then
+      echo "$nodelist $tres"
+    else
+      # tres-alloc is a job-wide total; get the per-node split instead.
+      # The job may have ended since squeue ran, so ignore lookup errors.
+      { scontrol -d show job "$job" 2>/dev/null </dev/null || true; } |
+      awk '$1 ~ /^Nodes=/ && $2 ~ /^CPU_IDs=/ {
+        n = split(substr($2, 9), r, ","); cpus = 0
+        for (i = 1; i <= n; i++) cpus += (split(r[i], e, "-") == 2) ? e[2] - e[1] + 1 : 1
+        gpus = 0; g = $0
+        while (match(g, /gpu(:[^:,(]+)?:([0-9]+)/, a)) { gpus += a[2]; g = substr(g, RSTART + RLENGTH) }
+        match($0, /Mem=([0-9]+)/, a)
+        printf "%s cpu=%d,mem=%dM,gres/gpu=%d\n", substr($1, 7), cpus, a[1], gpus
+      }' |
+      while read -r spec rest; do
+        for host in $(scontrol show hostnames "$spec" </dev/null); do echo "$host $rest"; done
+      done
+    fi
+  done |
+  awk '{
+    g = c = m = 0
+    if (match($2, /gres\/gpu=([0-9]+)/, a)) g = a[1]
+    if (match($2, /cpu=([0-9]+)/, a))       c = a[1]
+    if (match($2, /mem=([0-9.]+)([KMGT]?)/, a)) {
+      m = a[1]
+      if (a[2] == "K") m /= 1024
+      else if (a[2] == "G") m *= 1024
+      else if (a[2] == "T") m *= 1024 * 1024
+    }
+    print $1, g, c, m
+  }'
+}
+
+PREEMPT_USAGE=""
+if [ -n "$victims" ]; then
+  PREEMPT_USAGE=$(preemptable_usage)
+fi
+export PREEMPT_USAGE
+
+# -d adds per-type GresUsed, needed on nodes with mixed GPU types.
+scontrol -d show node "$nodes" | \
+awk -v gpu="$GPU_TYPE" -v filter="$FILTER_FREE" -v strict="$STRICT" -v gres_only="$GRES_ONLY" -v totals="$TOTALS_ONLY" \
+    -v red="$RED" -v green="$GREEN" -v yellow="$YELLOW" -v gray="$GRAY" -v cyan="$CYAN" -v reset="$RESET" '
+BEGIN {
+  IGNORECASE = 1
+  sum_total    = 0
+  sum_free     = 0
+  sum_phantom  = 0
+  sum_blocked  = 0
+  sum_preempt  = 0
+  sum_planned  = 0
+
+  np = split(ENVIRON["PREEMPT_USAGE"], rows, "\n")
+  for (i = 1; i <= np; i++) {
+    if (split(rows[i], f, " ") < 4) continue
+    pre_gpu[f[1]] += f[2]; pre_cpu[f[1]] += f[3]; pre_mem[f[1]] += f[4]
+  }
+
+  # State flags that prevent a node from accepting NEW jobs.
+  # Slurm puts these after a "+" in the State= field, e.g. IDLE+DRAIN,
+  # MIXED+DRAINING+RESERVED, IDLE+RESERVED, DOWN+NOT_RESPONDING, etc.
+  bad_rx = "^(DOWN|DRAIN|DRAINED|DRAINING|FAIL|FAILING|MAINT|NOT_RESPONDING|RESERVED|PLANNED|REBOOT_ISSUED|REBOOT_REQUESTED|POWER_DOWN|POWERED_DOWN|POWERING_DOWN|POWER_UP|POWERING_UP|UNKNOWN|FUTURE)$"
+}
+
+function is_bad(st,    toks, i, n) {
+  n = split(st, toks, "+")
+  for (i = 1; i <= n; i++) {
+    if (toks[i] ~ bad_rx) return 1
+  }
+  return 0
+}
+
+function schedulable_gpus(raw_free, total, cpu_tot, cpu_alloc, realmem, allocmem,    \
+                          cpu_free, mem_free, cpus_pg, mem_pg, cap_cpu, cap_mem, sched) {
+  if (total <= 0 || raw_free <= 0) return 0
+  if (cpu_tot == "" || realmem == "") return raw_free
+
+  cpu_free = cpu_tot - cpu_alloc
+  mem_free = realmem - allocmem
+  if (cpu_free < 0) cpu_free = 0
+  if (mem_free < 0) mem_free = 0
+
+  cpus_pg = int(cpu_tot / total)
+  if (cpus_pg < 1) cpus_pg = 1
+  mem_pg = realmem / total
+  if (mem_pg <= 0) return raw_free
+
+  cap_cpu = int(cpu_free / cpus_pg)
+  cap_mem = int(mem_free / mem_pg)
+
+  sched = raw_free
+  if (cap_cpu < sched) sched = cap_cpu
+  if (cap_mem < sched) sched = cap_mem
+  if (sched < 0) sched = 0
+  return sched
+}
+
+/NodeName=/ {
+  if (match($0, /NodeName=([^ ]+)/, a)) n = a[1]
+  total = ""; used = ""; state = ""; reason = ""
+  cpualloc = 0; cpuefctv = 0; cputot = 0; realmem = 0; allocmem = 0
+}
+
+/CPUAlloc=/ {
+  if (match($0, /CPUAlloc=([0-9]+)/, a)) cpualloc = a[1] + 0
+  if (match($0, /CPUEfctv=([0-9]+)/, a)) cpuefctv = a[1] + 0
+  if (match($0, /CPUTot=([0-9]+)/, a)) cputot = a[1] + 0
+}
+
+/RealMemory=/ {
+  if (match($0, /RealMemory=([0-9]+)/, a)) realmem = a[1] + 0
+  if (match($0, /AllocMem=([0-9]+)/, a)) allocmem = a[1] + 0
+}
+
+/State=/ {
+  if (match($0, /State=([^ ]+)/, s)) {
+    state = s[1]
+    gsub(/[*~#!%$@]/, "", state)  # strip state-indicator punctuation
+  }
+}
+
+/Reason=/ {
+  if (match($0, /Reason=(.*)/, r)) reason = r[1]
+}
+
+/Gres=/ {
+  p = "gpu:" gpu ":([0-9]+)"
+  if (match($0, p, t)) total = t[1]
+}
+
+/GresUsed=/ {
+  p = "gpu:" gpu ":([0-9]+)"
+  if (match($0, p, u)) used = u[1]
+}
+
+/AllocTRES=/ {
+  if (used == "" && total != "") {
+    if (match($0, /gres\/gpu=([0-9]+)/, a)) used = a[1]
+  }
+
+  if (total == "") next
+  if (used == "") used = 0
+
+  raw_free = total - used
+  bad      = is_bad(state)
+  cpu_tot  = (cpuefctv > 0 ? cpuefctv : cputot)
+
+  if (gres_only == "true") {
+    sched_free = raw_free
+  } else {
+    sched_free = schedulable_gpus(raw_free, total, cpu_tot, cpualloc, realmem, allocmem)
+  }
+
+  if (strict == "true" && bad) {
+    free = 0
+    sum_phantom += raw_free
+  } else {
+    free = sched_free
+    if (!bad && sched_free < raw_free) sum_blocked += (raw_free - sched_free)
+  }
+
+  # GPUs reachable if every preemptable job on the node were evicted, beyond
+  # those free now. Includes idle GPUs whose CPUs/memory such jobs hold.
+  preempt = 0
+  if (!(strict == "true" && bad)) {
+    if (gres_only == "true")
+      preempt = pre_gpu[n] + 0
+    else
+      preempt = schedulable_gpus(raw_free + pre_gpu[n], total, cpu_tot, cpualloc - pre_cpu[n], \
+                                 realmem, allocmem - pre_mem[n]) - free
+    if (preempt < 0) preempt = 0
+    sum_preempt += preempt
+  } else {
+    # Only PLANNED (held for a queued job): count its preemptable GPUs apart.
+    st = state
+    gsub(/\+PLANNED/, "", st)
+    if (!is_bad(st)) sum_planned += pre_gpu[n]
+  }
+
+  sum_total += total
+  sum_free  += free
+
+  if (bad && strict == "true") color = gray
+  else if (free == total)      color = green
+  else if (free > 0)            color = yellow
+  else                          color = red
+
+  line = sprintf("%-10s %d/%d  [%s]", n ":", free, total, state)
+  if (!bad && gres_only != "true" && raw_free > sched_free) {
+    blocked = raw_free - sched_free
+    if (blocked == 1) msg = "1 idle, no cpu"
+    else              msg = sprintf("%d idle, no cpu", blocked)
+    line = line sprintf("  %s(%s)%s", gray, msg, reset)
+  }
+  if (preempt > 0)
+    line = line sprintf("  %s+%d preempt%s", cyan, preempt, reset)
+  if (bad && reason != "") line = line "  " reason
+
+  show = (filter != "true") || (free > 0)
+  if (show) lines[++count] = color line reset
+}
+
+END {
+  if (totals == "true") {
+    print sum_free, sum_total, sum_preempt, sum_blocked, sum_phantom, sum_planned
+    exit
+  }
+
+  if (sum_free == sum_total && sum_total > 0) total_color = green
+  else if (sum_free > 0)                      total_color = yellow
+  else                                        total_color = red
+
+  printf("%sTOTAL: %d/%d free%s", total_color, sum_free, sum_total, reset)
+  if (sum_preempt > 0)
+    printf("  %s+%d preempt%s", cyan, sum_preempt, reset)
+  if (gres_only != "true" && sum_blocked > 0)
+    printf("  %s(%d blocked by CPU/mem)%s", gray, sum_blocked, reset)
+  if (strict == "true" && sum_phantom > 0)
+    printf("  %s(%d excluded on drain/down/reserved/maint/etc.)%s",
+           gray, sum_phantom, reset)
+  printf("\n\n")
+
+  for (i = 1; i <= count; i++) print lines[i]
+}
+'
