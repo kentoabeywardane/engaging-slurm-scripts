@@ -1,34 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="260" viewBox="0 0 780 260" role="img" aria-label="Example fgpu h200 output" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="14">
 <rect width="100%" height="100%" rx="8" fill="#0d1117"/>
-<text x="16.0" y="30" textLength="142.8" lengthAdjust="spacingAndGlyphs" fill="#e3b341">TOTAL: 3/270 free</text>
-<text x="175.6" y="30" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#8b949e">(1 blocked by CPU/mem)</text>
+<text x="16.0" y="30" textLength="142.8" lengthAdjust="spacingAndGlyphs" fill="#e3b341">TOTAL: 1/270 free</text>
+<text x="175.6" y="30" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#8b949e">(3 blocked by CPU/mem)</text>
 <text x="377.2" y="30" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">(8 excluded on drain/down/reserved/maint/etc.)</text>
-<text x="16.0" y="68" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node2433:</text>
-<text x="108.4" y="68" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#8b949e">0/8</text>
-<text x="150.4" y="68" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[MIXED+PLANNED]</text>
-<text x="16.0" y="87" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">node2500:</text>
+<text x="16.0" y="49" textLength="268.8" lengthAdjust="spacingAndGlyphs" fill="#39c5cf">Preemptable: +4 via ou_cheme_gpu</text>
+<text x="16.0" y="87" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">node2433:</text>
 <text x="108.4" y="87" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/8</text>
-<text x="150.4" y="87" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">[ALLOCATED]</text>
-<text x="16.0" y="106" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node3000:</text>
+<text x="150.4" y="87" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">[MIXED]</text>
+<text x="16.0" y="106" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node2434:</text>
 <text x="108.4" y="106" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#8b949e">0/8</text>
-<text x="150.4" y="106" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[MIXED+RESERVED]</text>
-<text x="16.0" y="125" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node3300:</text>
-<text x="108.4" y="125" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#8b949e">0/8</text>
-<text x="150.4" y="125" textLength="168.0" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[ALLOCATED+RESERVED]</text>
-<text x="16.0" y="144" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">node4002:</text>
-<text x="108.4" y="144" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/4</text>
-<text x="150.4" y="144" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">[MIXED]</text>
-<text x="16.0" y="163" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node4100-c1: 0/8</text>
-<text x="167.2" y="163" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[IDLE+DRAIN]</text>
-<text x="16.0" y="182" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">node4600:</text>
-<text x="108.4" y="182" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#e3b341">1/8</text>
-<text x="150.4" y="182" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#e3b341">[MIXED]</text>
-<text x="16.0" y="201" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">node5000:</text>
+<text x="150.4" y="106" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[MIXED+PLANNED]</text>
+<text x="16.0" y="125" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">node2500:</text>
+<text x="108.4" y="125" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/8</text>
+<text x="150.4" y="125" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">[ALLOCATED]</text>
+<text x="16.0" y="144" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node3000:</text>
+<text x="108.4" y="144" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#8b949e">0/8</text>
+<text x="150.4" y="144" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[MIXED+RESERVED]</text>
+<text x="16.0" y="163" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node3300:</text>
+<text x="108.4" y="163" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#8b949e">0/8</text>
+<text x="150.4" y="163" textLength="168.0" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[ALLOCATED+RESERVED]</text>
+<text x="16.0" y="182" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">node4100-c1: 0/8</text>
+<text x="167.2" y="182" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#8b949e">[IDLE+DRAIN]</text>
+<text x="16.0" y="201" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">node4400:</text>
 <text x="108.4" y="201" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#e3b341">1/8</text>
 <text x="150.4" y="201" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#e3b341">[MIXED]</text>
-<text x="16.0" y="220" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#e3b341">node5201:</text>
-<text x="108.4" y="220" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#e3b341">1/4</text>
-<text x="150.4" y="220" textLength="151.2" lengthAdjust="spacingAndGlyphs" fill="#e3b341">[MIXED+COMPLETING]</text>
+<text x="16.0" y="220" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">node5000:</text>
+<text x="108.4" y="220" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">0/8</text>
+<text x="150.4" y="220" textLength="151.2" lengthAdjust="spacingAndGlyphs" fill="#ff7b72">[MIXED+COMPLETING]</text>
 <text x="318.4" y="220" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#8b949e">(1 idle, no cpu)</text>
 <text x="16.0" y="239" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#8b949e">...</text>
 </svg>

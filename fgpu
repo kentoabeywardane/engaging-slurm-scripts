@@ -560,9 +560,31 @@ if [ -n "$victims" ]; then
 fi
 export PREEMPT_USAGE
 
+# Jobs in $PARTITION cannot preempt anything, so list what the same GPU type
+# offers through each of the other partitions: "+N via <partition>".
+preempt_via() {
+  local part flags=(--totals)
+  [ "$STRICT" = true ]     || flags+=(--loose)
+  [ "$GRES_ONLY" = false ] || flags+=(--gres)
+  for part in "${SUMMARY_PARTITIONS[@]}"; do
+    [ "$part" != "$PARTITION" ] || continue
+    { echo "$part $("$0" "$GPU_TYPE" "$part" "${flags[@]}" </dev/null || true)"; } &
+  done | sort |
+  awk 'NF == 7 && $4 + $7 > 0 {
+         out = out (out ? ", " : "") ($4 > 0 ? "+" $4 : $7 " held") " via " $1 ($4 > 0 && $7 > 0 ? " (" $7 " held)" : "")
+       }
+       END { print out }'
+  wait
+}
+
+PREEMPT_VIA=""
+if [ -z "$victims" ] && [ "$TOTALS_ONLY" = false ]; then
+  PREEMPT_VIA=$(preempt_via)
+fi
+
 # -d adds per-type GresUsed, needed on nodes with mixed GPU types.
 scontrol -d show node "$nodes" | \
-awk -v gpu="$GPU_TYPE" -v filter="$FILTER_FREE" -v strict="$STRICT" -v gres_only="$GRES_ONLY" -v totals="$TOTALS_ONLY" \
+awk -v gpu="$GPU_TYPE" -v via="$PREEMPT_VIA" -v filter="$FILTER_FREE" -v strict="$STRICT" -v gres_only="$GRES_ONLY" -v totals="$TOTALS_ONLY" \
     -v red="$RED" -v green="$GREEN" -v yellow="$YELLOW" -v gray="$GRAY" -v cyan="$CYAN" -v reset="$RESET" '
 BEGIN {
   IGNORECASE = 1
@@ -684,7 +706,7 @@ function schedulable_gpus(raw_free, total, cpu_tot, cpu_alloc, realmem, allocmem
 
   # GPUs reachable if every preemptable job on the node were evicted, beyond
   # those free now. Includes idle GPUs whose CPUs/memory such jobs hold.
-  preempt = 0
+  preempt = pre_held = 0
   if (!(strict == "true" && bad)) {
     if (gres_only == "true")
       preempt = pre_gpu[n] + 0
@@ -697,7 +719,7 @@ function schedulable_gpus(raw_free, total, cpu_tot, cpu_alloc, realmem, allocmem
     # Only PLANNED (held for a queued job): count its preemptable GPUs apart.
     st = state
     gsub(/\+PLANNED/, "", st)
-    if (!is_bad(st)) sum_planned += pre_gpu[n]
+    if (!is_bad(st)) { pre_held = pre_gpu[n] + 0; sum_planned += pre_held }
   }
 
   sum_total += total
@@ -717,6 +739,8 @@ function schedulable_gpus(raw_free, total, cpu_tot, cpu_alloc, realmem, allocmem
   }
   if (preempt > 0)
     line = line sprintf("  %s+%d preempt%s", cyan, preempt, reset)
+  if (pre_held > 0)
+    line = line sprintf("  (%d preempt held)", pre_held)
   if (bad && reason != "") line = line "  " reason
 
   show = (filter != "true") || (free > 0)
@@ -736,11 +760,14 @@ END {
   printf("%sTOTAL: %d/%d free%s", total_color, sum_free, sum_total, reset)
   if (sum_preempt > 0)
     printf("  %s+%d preempt%s", cyan, sum_preempt, reset)
+  if (sum_planned > 0)
+    printf("  %s(%d preempt held)%s", gray, sum_planned, reset)
   if (gres_only != "true" && sum_blocked > 0)
     printf("  %s(%d blocked by CPU/mem)%s", gray, sum_blocked, reset)
   if (strict == "true" && sum_phantom > 0)
     printf("  %s(%d excluded on drain/down/reserved/maint/etc.)%s",
            gray, sum_phantom, reset)
+  if (via != "") printf("\n%sPreemptable: %s%s", (via ~ /\+/ ? cyan : gray), via, reset)
   printf("\n\n")
 
   for (i = 1; i <= count; i++) print lines[i]

@@ -54,6 +54,9 @@ Partitions share nodes, so don't add their counts together. To choose which part
 
 ![Example fgpu h200 output](docs/fgpu-h200.svg)
 
+- `Preemptable`: jobs in `mit_preemptable` can't preempt others, so this shows how many GPUs you could get by submitting through each other partition instead. `held` ones are on a node held for a queued job. Partitions with none are left out.
+- In a partition that can preempt, such as `fgpu h200 ou_cheme_gpu`, the total and each node show `+N preempt` directly.
+
 ### Queue: `fgpu -q ou_cheme_gpu`
 
 ![Example fgpu -q ou_cheme_gpu output](docs/fgpu-queue.svg)
